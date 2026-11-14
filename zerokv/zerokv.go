@@ -9,6 +9,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync"
 )
 
 const BAD_REQUEST = "BAD_REQUEST"
@@ -21,7 +22,15 @@ const GET = "GET"
 const SET = "SET"
 const DELETE = "DELETE"
 
-var store = make(map[string]string)
+type ZeroKVStore struct {
+	store map[string]string
+	lock  sync.RWMutex
+}
+
+var kvStore = ZeroKVStore{
+	store: make(map[string]string),
+	lock:  sync.RWMutex{},
+}
 
 // Accepts PORT, Logger and MaxRequestSize where MaxRequestSize is in Bytes
 type ZeroKVConfig struct {
@@ -33,7 +42,11 @@ type ZeroKVConfig struct {
 func SetupZeroKV(config ZeroKVConfig) {
 	var logger slog.Logger = *config.Logger
 
-	store["ZeroKV"] = "Hi There, This is ZeroKV"
+	kvStore.lock.Lock()
+	kvStore.store["ZeroKV"] = "Hi There, This is ZeroKV"
+	kvStore.lock.Unlock()
+
+	// store["ZeroKV"] = "Hi There, This is ZeroKV"
 
 	server, err := net.Listen("tcp", fmt.Sprintf(":%d", config.Port))
 
@@ -151,7 +164,10 @@ func handleRequests(config ZeroKVConfig, conn net.Conn) {
 }
 
 func getFromStore(key string) (string, error) {
-	val, exists := store[key]
+	kvStore.lock.RLock()
+	defer kvStore.lock.RUnlock()
+
+	val, exists := kvStore.store[key]
 	if exists {
 		return val, nil
 	}
@@ -159,9 +175,15 @@ func getFromStore(key string) (string, error) {
 }
 
 func setOnStore(key string, value string) {
-	store[key] = value
+	kvStore.lock.Lock()
+	defer kvStore.lock.Unlock()
+
+	kvStore.store[key] = value
 }
 
 func deleteFromStore(key string) {
-	delete(store, key)
+	kvStore.lock.Lock()
+	defer kvStore.lock.Unlock()
+
+	delete(kvStore.store, key)
 }
