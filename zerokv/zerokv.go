@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"slices"
@@ -14,6 +15,7 @@ const BAD_REQUEST = "BAD_REQUEST"
 const KEY_NOT_FOUND = "NOT_FOUND"
 const SUCCESS = "SUCCESS"
 const UNSUPPORTED_COMMAND = "BAD_COMMAND"
+const REQUEST_SIZE_EXCEEDED = "REQUEST_SIZE_EXCEEDED"
 
 const GET = "GET"
 const SET = "SET"
@@ -58,20 +60,29 @@ func handleRequests(config ZeroKVConfig, conn net.Conn) {
 	// Implement the handling code
 	var logger slog.Logger = *config.Logger
 
-	reader := bufio.NewReaderSize(bufio.NewReader(conn), int(config.MaxRequestSize))
+	reader := bufio.NewReaderSize(conn, int(config.MaxRequestSize))
 
 	for true {
-		req, err := reader.ReadString('\n')
+		req, err := reader.ReadSlice('\n')
 
-		if err != nil {
+		if err == io.EOF {
+			logger.Info("Connection closed")
+			return // Terminal case
+		} else if err == bufio.ErrBufferFull {
+			conn.Write([]byte(REQUEST_SIZE_EXCEEDED + "\n"))
+			_, err = reader.ReadString('\n')
+			continue
+		} else if err != nil {
 			logger.Error("Could not read the request")
+			logger.Error(err.Error())
 			continue // Move to waiting for next request
 		}
 
 		logger.Info("New Request received")
+		request := string(req)
 
-		req = strings.TrimSpace(req)
-		parts := strings.Split(req, " ")
+		request = strings.TrimSpace(request)
+		parts := strings.Split(request, " ")
 
 		var method string = parts[0]
 

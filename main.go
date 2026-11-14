@@ -22,7 +22,7 @@ func main() {
 	var zerokvConfig zerokv.ZeroKVConfig = zerokv.ZeroKVConfig{
 		Logger:         slog.Default(),
 		Port:           PORT,
-		MaxRequestSize: 8 * 6, // In KBs
+		MaxRequestSize: 20, // In bytes (20 chars)
 	}
 
 	zerokv.SetupZeroKV(zerokvConfig)
