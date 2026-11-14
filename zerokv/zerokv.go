@@ -1,0 +1,154 @@
+package zerokv
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"slices"
+	"strings"
+)
+
+const BAD_REQUEST = "BAD_REQUEST"
+const KEY_NOT_FOUND = "NOT_FOUND"
+const SUCCESS = "SUCCESS"
+const UNSUPPORTED_COMMAND = "BAD_COMMAND"
+
+const GET = "GET"
+const SET = "SET"
+const DELETE = "DELETE"
+
+var store = make(map[string]string)
+
+// Accepts PORT, Logger and MaxRequestSize where MaxRequestSize is in KBs
+type ZeroKVConfig struct {
+	Port           int
+	Logger         *slog.Logger
+	MaxRequestSize int64
+}
+
+func SetupZeroKV(config ZeroKVConfig) {
+	var logger slog.Logger = *config.Logger
+
+	store["ZeroKV"] = "Hi There, This is ZeroKV"
+
+	server, err := net.Listen("tcp", fmt.Sprintf(":%d", config.Port))
+
+	if err != nil {
+		logger.Error("Error during setup of listener")
+	}
+
+	logger.Info(fmt.Sprintf("Successfully started listening at port: %d", config.Port))
+
+	for true {
+		conn, err := server.Accept()
+		if err != nil {
+			logger.Error("Error during connection")
+		}
+
+		logger.Info("New Connection made")
+
+		defer conn.Close()
+		go handleRequests(config, conn)
+	}
+}
+
+func handleRequests(config ZeroKVConfig, conn net.Conn) {
+	// Implement the handling code
+	var logger slog.Logger = *config.Logger
+
+	reader := bufio.NewReaderSize(bufio.NewReader(conn), int(config.MaxRequestSize))
+
+	for true {
+		req, err := reader.ReadString('\n')
+
+		if err != nil {
+			logger.Error("Could not read the request")
+			continue // Move to waiting for next request
+		}
+
+		logger.Info("New Request received")
+
+		req = strings.TrimSpace(req)
+		parts := strings.Split(req, " ")
+
+		var method string = parts[0]
+
+		if len(method) == 0 {
+			conn.Write([]byte(BAD_REQUEST + "\n"))
+			continue // Move to waiting for next request
+		}
+
+		supportedMethod := []string{GET, SET, DELETE}
+
+		if !slices.Contains(supportedMethod, method) {
+			conn.Write([]byte(UNSUPPORTED_COMMAND + "\n"))
+			continue // Move to waiting for next request
+		}
+
+		var key string = ""
+		var value string = ""
+
+		if len(parts) < 2 {
+			conn.Write([]byte(BAD_REQUEST + "\n"))
+			continue
+		}
+
+		if len(parts) >= 2 {
+			key = parts[1]
+		}
+		if len(parts) == 3 {
+			value = parts[2]
+		}
+
+		switch method {
+		case GET:
+			if len(parts) > 2 {
+				conn.Write([]byte(BAD_REQUEST + "\n"))
+				break
+			}
+
+			val, err := getFromStore(key)
+
+			if err != nil {
+				conn.Write([]byte(err.Error() + "\n"))
+				break // To avoid further execution
+			}
+
+			conn.Write([]byte(val + "\n"))
+		case SET:
+			if len(parts) > 3 || len(parts) <= 2 {
+				conn.Write([]byte(BAD_REQUEST + "\n"))
+				break
+			}
+			setOnStore(key, value)
+			conn.Write([]byte(SUCCESS + "\n"))
+		case DELETE:
+			if len(parts) > 2 {
+				conn.Write([]byte(BAD_REQUEST + "\n"))
+				break
+			}
+			deleteFromStore(key)
+			conn.Write([]byte(SUCCESS + "\n"))
+		default:
+			conn.Write([]byte(UNSUPPORTED_COMMAND + "\n"))
+		}
+	}
+}
+
+func getFromStore(key string) (string, error) {
+	val, exists := store[key]
+	if exists {
+		return val, nil
+	}
+	return "", errors.New(KEY_NOT_FOUND)
+}
+
+func setOnStore(key string, value string) {
+	store[key] = value
+}
+
+func deleteFromStore(key string) {
+	delete(store, key)
+}
