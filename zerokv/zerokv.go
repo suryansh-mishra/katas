@@ -47,6 +47,7 @@ func SetupZeroKV(config ZeroKVConfig) {
 		conn, err := server.Accept()
 		if err != nil {
 			logger.Error("Error during connection")
+			continue
 		}
 
 		logger.Info("New Connection made")
