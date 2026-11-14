@@ -23,7 +23,7 @@ const DELETE = "DELETE"
 
 var store = make(map[string]string)
 
-// Accepts PORT, Logger and MaxRequestSize where MaxRequestSize is in KBs
+// Accepts PORT, Logger and MaxRequestSize where MaxRequestSize is in Bytes
 type ZeroKVConfig struct {
 	Port           int
 	Logger         *slog.Logger
@@ -51,12 +51,13 @@ func SetupZeroKV(config ZeroKVConfig) {
 
 		logger.Info("New Connection made")
 
-		defer conn.Close()
 		go handleRequests(config, conn)
 	}
 }
 
 func handleRequests(config ZeroKVConfig, conn net.Conn) {
+	defer conn.Close() // Close connection once the go routine returns
+
 	// Implement the handling code
 	var logger slog.Logger = *config.Logger
 
@@ -70,8 +71,8 @@ func handleRequests(config ZeroKVConfig, conn net.Conn) {
 			return // Terminal case
 		} else if err == bufio.ErrBufferFull {
 			conn.Write([]byte(REQUEST_SIZE_EXCEEDED + "\n"))
-			_, err = reader.ReadString('\n')
-			continue
+			logger.Info("Closing connection") // Terminal case
+			return
 		} else if err != nil {
 			logger.Error("Could not read the request")
 			logger.Error(err.Error())
