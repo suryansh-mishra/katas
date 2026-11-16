@@ -28,8 +28,21 @@ func main() {
 	// zerokv.SetupZeroKV(zerokvConfig)
 
 	// Program 05: RPC over TCP
-	tinyrpc.SetupTinyRPC(&tinyrpc.TinyRPCConfig{
-		Logger: slog.Default(),
-		Port:   PORT,
-	})
+	for true {
+		go tinyrpc.SetupTinyRPC(&tinyrpc.TinyRPCConfig{
+			Logger:         slog.Default(),
+			Port:           PORT,
+			MaxRequestSize: 500, // in characters
+		})
+
+		go tinyrpc.SetupTinyRPCClient(&tinyrpc.TinyRPCConfig{
+			Logger:         slog.Default(),
+			Port:           PORT,
+			MaxRequestSize: 500, // in characters
+
+		})
+
+		select {}
+	}
+
 }
