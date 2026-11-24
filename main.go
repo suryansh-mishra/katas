@@ -1,9 +1,7 @@
 package main
 
 import (
-	"log/slog"
-
-	"github.com/suryansh-mishra/katas/tinyrpc"
+	"github.com/suryansh-mishra/katas/sorting"
 )
 
 const PORT = 5173
@@ -28,21 +26,32 @@ func main() {
 	// zerokv.SetupZeroKV(zerokvConfig)
 
 	// Program 05: RPC over TCP
-	for true {
-		go tinyrpc.SetupTinyRPC(&tinyrpc.TinyRPCConfig{
-			Logger:         slog.Default(),
-			Port:           PORT,
-			MaxRequestSize: 500, // in characters
-		})
+	// for true {
+	// 	go tinyrpc.SetupTinyRPC(&tinyrpc.TinyRPCConfig{
+	// 		Logger:         slog.Default(),
+	// 		Port:           PORT,
+	// 		MaxRequestSize: 500, // in characters
+	// 	})
 
-		go tinyrpc.SetupTinyRPCClient(&tinyrpc.TinyRPCConfig{
-			Logger:         slog.Default(),
-			Port:           PORT,
-			MaxRequestSize: 500, // in characters
+	// 	go tinyrpc.SetupTinyRPCClient(&tinyrpc.TinyRPCConfig{
+	// 		Logger:         slog.Default(),
+	// 		Port:           PORT,
+	// 		MaxRequestSize: 500, // in characters
 
-		})
+	// 	})
 
-		select {}
-	}
+	// 	select {}
+	// }
+
+	// heartbeat.SetupGossip(heartbeat.CommonConfig{
+	// 	Logger:         slog.Default(),
+	// 	MaxRequestSize: 500,
+	// })
+
+	// for true {
+
+	// }
+
+	sorting.SetupSortingGUI()
 
 }
